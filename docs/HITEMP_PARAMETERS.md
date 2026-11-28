@@ -146,7 +146,9 @@ See also:
   compressor: heating starts when `T02` is `R03` below `R01` and stops at
   `R01`. With `R17 = YES` the top sensor `T03` and `R18` are used instead. On
   your installation the bottom sensor is on the return pipe and the top
-  sensor on the flow pipe. `S01` is the remote on/off input, the `DI05` and
+  sensor on the flow pipe. The climate entity's current temperature is the
+  sensor `R17` selects, so it is the temperature the target is compared
+  with; `T10`, the displayed temperature, matched `T03`. `S01` is the remote on/off input, the `DI05` and
   `GND` terminals in the manual, which are linked at the factory and can be
   wired to a thermostat or volt-free contact. The named code `S01` stays
   empty, but bit 0 of `2050` follows the contacts (the S01 Remote switch open
@@ -295,7 +297,9 @@ so a code the heat pump doesn't know can't break the poll; codes the cloud
 rejects are not asked for again until the next restart. The FoxAir packed
 codes (`O01~023`, `S01~S10` and the shorter forms) are not requested for this
 heat pump: on this board register `2019` is the ambient temperature, not a
-packed output word. The individual `O` and `S` letters are still requested.
+packed output word. Nor are the individual `O` and `S` letters, the fault
+words or the PCB version strings, which stayed empty on every poll of three
+days.
 
 What we know for HiTemp:
 
@@ -305,7 +309,8 @@ What we know for HiTemp:
 - With the request sent before every poll, the cloud still returned nothing
   for the S and O codes, the fault words or the PCB versions. Only `ModeState`
   had a value. So on HiTemp the heartbeat does **not** fill named S/O through
-  the cloud.
+  the cloud. Three days of polls (4116 reads) confirmed it, and `1158` read 0
+  throughout, so those codes are no longer requested.
 - **Why named O/S stay empty (app evidence):** a Proxyman capture of HiTemp
   iOS v1.3.3 ([aquatemp #130](https://github.com/radical-squared/aquatemp/issues/130))
   shows the official app's periodic `getDataByCode` list includes **`2050` and
@@ -331,13 +336,35 @@ The confidence is that of the entity for the bit.
 | ------ | ------ | ---------------------------------------- | ----------------------------------------------------------------------------------- | ---------- |
 | `2050` | 0      | S01 remote on/off (1 = OP, open)         | set while the unit is switched off (contacts open)                                  | observed   |
 | `2050` | 2      | S03 low pressure switch (1 = OP, open)   | cleared when the coil fell to about −3 °C in one log; not yet matched to the switch | documented |
-| `2050` | 5      | S06 external heat source, polarity blank | often set so far; why on this install is unknown                                    | uncertain  |
+| `2050` | 5      | S06 external heat source, polarity blank | set on every poll, also while switched off; why on this install is unknown          | uncertain  |
 | `2050` | 8      | O01 compressor                           | the compressor runs (**Compressor running (2050.8)**)                               | observed   |
 | `2050` | 9      | O02 electrical heater                    | the electric heater is on (**Heater running (2050.9)**)                             | observed   |
-| `2050` | 10     | O03 4-way valve                          | set while defrosting                                                                | observed   |
-| `2050` | 11, 12 | O04 fan high / O05 fan low (or solar)    | the fan runs; which bit is which speed isn't known yet                              | uncertain  |
+| `2050` | 10     | O03 4-way valve                          | set while defrosting, together with `2051` bit 2                                    | observed   |
+| `2050` | 11, 12 | O04 fan high / O05 fan low (or solar)    | always set and cleared together; which bit is which speed isn't known yet           | uncertain  |
+| `2051` | 0      | O14 shutdown (app code O12)              | set once the water reached the target, compressor off and fan still on              | documented |
 | `2051` | 1      | O15 DTU&WIFI online (app code O13)       | always set so far while online                                                      | observed   |
 | `2051` | 2      | O16 defrost (app code O14)               | defrosting (**Defrost running (2051.2)**)                                           | observed   |
+
+Three days of polls (4116 reads, one a minute, Eco mode, `M17` High,
+`R17` NO) repeated the same few combinations:
+
+- **Heating, 3362 reads:** compressor (bit 8), both fan bits (11 and 12),
+  `S03` (bit 2) and `S06` (bit 5) set; heater, defrost and `2051` bit 0
+  clear.
+- **Heating with `S03` clear, 303 reads:** the same, with bit 2 clear. The
+  compressor and fan stayed on, so it is not a pressure trip; nothing else in
+  these reads changed with it.
+- **Target reached, 235 reads:** `2051` bit 0 set, compressor off, both fan
+  bits still set, which matches `M17` keeping the fan running after heating.
+- **Defrost, 196 reads:** `2051` bit 2 and `2050` bit 10 set together, the
+  compressor still on, both fan bits clear, as the manual describes (the
+  compressor runs, the fan stops, the reversing valve switches).
+- **Switched off, 2 reads:** `Power` 0 and `S01` (bit 0) set, outputs clear,
+  `S06` still set.
+
+The fan bits never differed, so they can't yet be told apart. The heater bit
+never came on, which fits Eco mode. `S06` and the `S03` gaps remain
+unexplained.
 
 To find out, download the diagnostics of the heat pump while it runs. The
 `live_data` section lists the result of the last heartbeat, which codes had a
@@ -474,11 +501,11 @@ The raw values of live readings are the range seen in the log.
 | `O07` | EEV current position                   | 0N to 500N, steps of 1N | 100N      | `100` to `480`    | DIGI1                | sensor, Sensors | observed   |
 
 - **T01 Ambient temperature (2019)**: Air temperature at the heat pump's air inlet. The booster settings R08-R10 and the compressor limit R12 compare against it.
-- **T02 Bottom water temperature (2020)**: Water temperature at the controller's bottom sensor. The controller is made for a tank with bottom and top sensors; on your installation it is on the return pipe. With R17 = NO this sensor controls heating: it starts when T02 is R03 below R01.
-- **T03 Top water temperature (2021)**: Water temperature at the controller's top sensor; on your installation the flow pipe. T03 - T02 is the T03-T02 Water temperature rise (2021-2020) sensor. T10 showed the same value as T03 throughout your log.
+- **T02 Bottom water temperature (2020)**: Water temperature at the controller's bottom sensor. The controller is made for a tank with bottom and top sensors; on your installation it is on the return pipe. With R17 = NO this sensor controls heating: it starts when T02 is R03 below R01. The climate entity shows it as the current temperature.
+- **T03 Top water temperature (2021)**: Water temperature at the controller's top sensor; on your installation the flow pipe. T03 - T02 is the T03-T02 Water temperature rise (2021-2020) sensor. T10 showed the same value as T03 throughout your log. With R17 = YES the climate entity shows it as the current temperature.
 - **T04 Coil temperature (2022)**: Temperature of the evaporator coil, the coil the air passes through. Defrost starts and ends on this temperature (D01, D02). It is also the reference for the superheat (T05 - T04).
 - **T05 Suction temperature (2023)**: Refrigerant temperature in the suction pipe, the gas going from the coil to the compressor. It is not an air temperature. With E01 = Automatic the EEV keeps T05 - T04 (superheat) at E02. When T05 stays well below T04, as in your log (about -13 °C against 0 °C), the superheat is negative and the EEV closes to its minimum E04. The data can't tell whether that comes from the sensor placement or the refrigerant circuit; ask an installer rather than changing E02 or E04.
-- **T10 Displayed water temperature (2025)**: Water temperature shown on the display and in the app; the climate entity's current temperature. Equal to T03 throughout your log.
+- **T10 Displayed water temperature (2025)**: Water temperature shown on the display and in the app. Equal to T03 throughout your log. The climate entity shows the sensor R17 selects instead: T02 with R17 = NO, T03 with R17 = YES.
 - **O07 EEV position (2060)**: Current opening of the electronic expansion valve (EEV), 0-500 steps. On your heat pump it reads 480 (E05) while stopped or defrosting, starts at E03 (240) when heating begins, then works down towards E04 (100) as it regulates the superheat. Plot it with T05-T04 Superheat (2023-2022) and E02.
 
 ## Codes from the app, password 066 (installer)
@@ -620,7 +647,7 @@ Several values are outside the app's own range, which the app shows as they are.
 - **R12 Compressor cutoff ambient (1115)**: Ambient temperature (T01) below which the compressor is forced off.
 - **R14 Second heat source target (1117)**: Target temperature of the second heating source (see S06). Your heat pump holds -10.0, outside the app's own range, which suggests it isn't used.
 - **R15 Maximum compressor ambient (1118)**: App name: 'Maximal ambient temp of working compressor'. A 55-80 °C range fits a water or refrigerant limit better than an air temperature.
-- **R17 Top sensor controls compressor (1120)**: Whether the top sensor (T03) controls the compressor instead of the bottom sensor (T02). Values: NO (0), YES (1).
+- **R17 Top sensor controls compressor (1120)**: Whether the top sensor (T03) controls the compressor instead of the bottom sensor (T02). Values: NO (0), YES (1). The climate entity's current temperature follows it: T02 with NO, T03 with YES.
 - **R18 Start hysteresis top (1121)**: Restart hysteresis of the top sensor, used instead of R03 when R17 = YES.
 - **R19 Compressor stop setpoint 1 (1122)**: App name: 'Setpoint 1 of ambient temp to stop compressor'.
 - **R20 Compressor stop setpoint 2 (1123)**: App name: 'Setpoint 2 of ambient temp to stop compressor'.
@@ -645,7 +672,7 @@ The app shows `CL` (closed) or `OP` (open).
 - **S03 Low pressure switch open (2050.2)**: Low pressure switch of the refrigerant circuit, bit 2 of register 2050. The workbook says 1 = OP (open) and 0 = CL (closed). Open is not necessarily a fault; the app showed OP while the heat pump ran normally.
 - **S04 High pressure switch open (2050.3)**: High pressure switch of the refrigerant circuit, bit 3 of register 2050. The workbook says 1 = OP (open) and 0 = CL (closed). The app showed CL during normal operation.
 - **S05 Heater boost switch open (2050.4)**: App name: 'Accelerate the running time of heater'. Bit 4 of register 2050. The workbook says 1 = OP (open) and 0 = CL (closed). Probably the input that starts the booster without the R06 delay.
-- **S06 External heat switch active (2050.5)**: Second heating source input (see R14), bit 5 of register 2050. The workbook does not state whether 1 means open or closed. On this S300 the bit is often set, and why is unknown.
+- **S06 External heat switch active (2050.5)**: Second heating source input (see R14), bit 5 of register 2050. The workbook does not state whether 1 means open or closed. On this S300 the bit was set on every poll of three days, also while switched off, and why is unknown.
 
 **S01, S03, S04, S05, S06:** The named letter codes are still empty in the cloud. These sensors are the bits, so they show on or off from register 2050. They do not stay unavailable while that word is reported.
 
@@ -700,8 +727,6 @@ Their names come from the vendor's parameter file, translated where it is Chines
 | Code  | Name in Home Assistant              | Raw cloud value  | Cloud type and range | Home Assistant            | Confidence |
 | ----- | ----------------------------------- | ---------------- | -------------------- | ------------------------- | ---------- |
 | `T06` | T06 Discharge temperature (2024)    | `40.5` to `87.0` | TEMP1                | sensor, Sensors           | uncertain  |
-| `T11` | T11 Out-of-range count empty        | empty            |                      | sensor, Diagnostic        | uncertain  |
-| `T12` | T12 EEPROM write count empty        | empty            |                      | sensor, Diagnostic        | uncertain  |
 | `S02` | S02 Overheat input (2050.1)         | bit of 2050      |                      | binary_sensor, Diagnostic | uncertain  |
 | `O10` | O10 Anode 3V on (2050.14)           | bit of 2050      |                      | binary_sensor, Diagnostic | documented |
 | `O11` | O11 Anode MV on (2050.15)           | bit of 2050      |                      | binary_sensor, Diagnostic | documented |
@@ -711,8 +736,6 @@ Their names come from the vendor's parameter file, translated where it is Chines
 | `O15` | O15 Hot water stage active (2051.3) | bit of 2051      |                      | binary_sensor, Diagnostic | documented |
 
 - **T06 Discharge temperature (2024)**: Not shown in the app. The vendor parameter file calls it the solar temperature. On a Trianco S300 it rises to 60-90 °C while the compressor runs and drops when it stops, while T07 reads -30.0, the value of a missing sensor. That fits the compressor discharge (hot gas) temperature, which the manual's P81/E04 protections watch.
-- **T11 Out-of-range count empty**: Not shown in the app. Vendor name: '进入参数超范围保护次数', number of times the out-of-range parameter protection was entered.
-- **T12 EEPROM write count empty**: Not shown in the app. Vendor name: '记忆芯片EEPROM存储次数', number of times the settings memory (EEPROM) was written.
 - **S02 Overheat input (2050.1)**: Bit 1 of register 2050. The `dtu_wifi` sheet that applies to this heat pump leaves the bit blank. Another sheet calls a different status word's bit 1 overheat protection, with the opposite polarity, so this sensor does not claim open or closed. It shows on when the bit is 1.
 - **O10 Anode 3V on (2050.14)**: Not shown in the app. Vendor name: '3V_DE'. Values: Off (0), On (1). Packed as `2050` bit 14 (workbook label O12, electric anode 3V; this entity keeps the legacy code O10).
 - **O11 Anode MV on (2050.15)**: Not shown in the app. Vendor name: 'MV_DE'. Values: Off (0), On (1). Packed as `2050` bit 15 (workbook label O13, anode MV).
@@ -720,8 +743,6 @@ Their names come from the vendor's parameter file, translated where it is Chines
 - **O13 Wi-Fi link up (2051.1)**: Not shown in the app. Vendor name: 'DTU&WIFI是否上线', whether the DTU/Wi-Fi module is online. Values: NO (0), YES (1). Packed as `2051` bit 1 (workbook label O15).
 - **O14 Defrost running (2051.2)**: Not shown in the app. Vendor name: '除霜Defrost', defrost. Values: NO (0), YES (1). Packed as `2051` bit 2 (workbook label O16; also exposed as **Defrost running (2051.2)**).
 - **O15 Hot water stage active (2051.3)**: Not shown in the app. Vendor name: '系统是否进入高温热水阶段', whether the system is in the high-temperature hot water stage. Values: NO (0), YES (1). Packed as `2051` bit 3 (workbook label O17).
-
-**T11, T12:** The named codes stay empty on this product. The counts are T20 (2026) and T21 (2027).
 
 **O10–O15:** The named codes stay empty on this product. These binary sensors read bits 14–15 of `2050` and bits 0–3 of `2051`, as O01–O06 and the S codes do. See [Live data](#live-data-the-app-heartbeat).
 
@@ -807,36 +828,29 @@ These come from the scan of an Indol PV300 with the same product ID. The status 
 
 ### Other requested codes
 
-The climate entity and the Power sensor use some of these. The others were requested by the original integration or found on the app's Timer page, and each is a sensor so its value is recorded. Only `ver` and `software_code` have no entity.
+The climate entity and the Power sensor use some of these. The others were requested by the original integration or found on the app's Timer page, and each is a sensor so its value is recorded. Codes the cloud always leaves empty are listed under [Not requested](#not-requested).
 
-| Code            | Name in Home Assistant          | Raw cloud value | Cloud type and range | Home Assistant            | Confidence |
-| --------------- | ------------------------------- | --------------- | -------------------- | ------------------------- | ---------- |
-| `Power`         | Power Heat pump on (1011)       | `1`             | ENUM, 0 to 1         | binary_sensor, Diagnostic | observed   |
-| `Mode`          | Mode Requested mode (1012)      | `2`             | ENUM, 0 to 7         | sensor, Diagnostic        | uncertain  |
-| `T20`           | T20 Out-of-range count (2026)   | `1`             |                      | sensor, Diagnostic        | documented |
-| `L02`           | L02 Vacation year (1130)        | `10`            |                      | sensor, Diagnostic        | documented |
-| `L03`           | L03 Vacation month (1131)       | `5`             |                      | sensor, Diagnostic        | documented |
-| `L04`           | L04 Vacation day (1132)         | `28`            |                      | sensor, Diagnostic        | documented |
-| `L06`           | L06 Timer 1 start hour (1134)   | `0`             |                      | sensor, Diagnostic        | documented |
-| `L07`           | L07 Timer 1 start minute (1135) | `0`             |                      | sensor, Diagnostic        | documented |
-| `L08`           | L08 Timer 1 stop hour (1136)    | `0`             |                      | sensor, Diagnostic        | documented |
-| `L09`           | L09 Timer 1 stop minute (1137)  | `0`             |                      | sensor, Diagnostic        | documented |
-| `L10`           | L10 Timer 2 start hour (1138)   | `0`             |                      | sensor, Diagnostic        | documented |
-| `L11`           | L11 Timer 2 start minute (1139) | `0`             |                      | sensor, Diagnostic        | documented |
-| `L12`           | L12 Timer 2 stop hour (1140)    | `0`             |                      | sensor, Diagnostic        | documented |
-| `L13`           | L13 Timer 2 stop minute (1141)  | `0`             |                      | sensor, Diagnostic        | documented |
-| `Manual-mute`   | Manual-mute Fan mode empty      | empty           |                      | sensor, Diagnostic        | uncertain  |
-| `Set_Temp`      | Set_Temp Setpoint empty         | empty           |                      | sensor, Diagnostic        | uncertain  |
-| `MO6`           | MO6 Power empty                 | empty           |                      | sensor, Diagnostic        | uncertain  |
-| `2074`          | Reg 2074 Unknown                | `0`             | DIGI1                | sensor, Diagnostic        | uncertain  |
-| `2075`          | Reg 2075 Unknown                | `0`             | DIGI1                | sensor, Diagnostic        | uncertain  |
-| `2076`          | Reg 2076 Unknown                | `0`             | DIGI1                | sensor, Diagnostic        | uncertain  |
-| `2077`          | Reg 2077 Unknown                | empty           |                      | sensor, Diagnostic        | uncertain  |
-| `1158`          | Reg 1158 Heartbeat echo         | `0` to `23205`  | DIGI1                | sensor, Diagnostic        | observed   |
-| `1159`          | Reg 1159 Unknown                | empty           |                      | sensor, Diagnostic        | uncertain  |
-| `2064`          | Reg 2064 Unknown                | `0`             | DIGI1                | sensor, Diagnostic        | uncertain  |
-| `ver`           | Version                         | empty           |                      | requested, no entity      |            |
-| `software_code` | Software Code                   | empty           |                      | requested, no entity      |            |
+| Code    | Name in Home Assistant          | Raw cloud value | Cloud type and range | Home Assistant            | Confidence |
+| ------- | ------------------------------- | --------------- | -------------------- | ------------------------- | ---------- |
+| `Power` | Power Heat pump on (1011)       | `1`             | ENUM, 0 to 1         | binary_sensor, Diagnostic | observed   |
+| `Mode`  | Mode Requested mode (1012)      | `2`             | ENUM, 0 to 7         | sensor, Diagnostic        | uncertain  |
+| `T20`   | T20 Out-of-range count (2026)   | `1`             |                      | sensor, Diagnostic        | documented |
+| `L02`   | L02 Vacation year (1130)        | `10`            |                      | sensor, Diagnostic        | documented |
+| `L03`   | L03 Vacation month (1131)       | `5`             |                      | sensor, Diagnostic        | documented |
+| `L04`   | L04 Vacation day (1132)         | `28`            |                      | sensor, Diagnostic        | documented |
+| `L06`   | L06 Timer 1 start hour (1134)   | `0`             |                      | sensor, Diagnostic        | documented |
+| `L07`   | L07 Timer 1 start minute (1135) | `0`             |                      | sensor, Diagnostic        | documented |
+| `L08`   | L08 Timer 1 stop hour (1136)    | `0`             |                      | sensor, Diagnostic        | documented |
+| `L09`   | L09 Timer 1 stop minute (1137)  | `0`             |                      | sensor, Diagnostic        | documented |
+| `L10`   | L10 Timer 2 start hour (1138)   | `0`             |                      | sensor, Diagnostic        | documented |
+| `L11`   | L11 Timer 2 start minute (1139) | `0`             |                      | sensor, Diagnostic        | documented |
+| `L12`   | L12 Timer 2 stop hour (1140)    | `0`             |                      | sensor, Diagnostic        | documented |
+| `L13`   | L13 Timer 2 stop minute (1141)  | `0`             |                      | sensor, Diagnostic        | documented |
+| `2074`  | Reg 2074 Unknown                | `0`             | DIGI1                | sensor, Diagnostic        | uncertain  |
+| `2075`  | Reg 2075 Unknown                | `0`             | DIGI1                | sensor, Diagnostic        | uncertain  |
+| `2076`  | Reg 2076 Unknown                | `0`             | DIGI1                | sensor, Diagnostic        | uncertain  |
+| `1158`  | Reg 1158 Heartbeat echo         | `0` to `23205`  | DIGI1                | sensor, Diagnostic        | observed   |
+| `2064`  | Reg 2064 Unknown                | `0`             | DIGI1                | sensor, Diagnostic        | uncertain  |
 
 - **Power Heat pump on (1011)**: On/off state of the heat pump (1 = on). The climate entity turns it on and off. On a Trianco S300, opening the remote on/off contacts (S01, DI05 and GND in the manual) set Power to 0 and closing them set it to 1 by the next read, within a minute. The compressor stopped or started about a minute later. Each switch raised T21 by 4: the on/off state is written to the controller's memory, most likely because H01 = YES remembers it. Whether switching on from Home Assistant or the app overrides open contacts isn't known, so avoid switching it from both.
 - **Mode Requested mode (1012)**: Workbook register 1012, which the workbook calls the requested mode: 0 Intelligent, 2 Eco, 3 Hybrid, 4 Fast heating, 7 Vacation (values seen in the app on a Trianco S300). On that S300 it read 7 while on vacation, when mode_real (1013) kept the mode to return to. Read-only; mode changes are written to mode_real.
@@ -852,18 +866,37 @@ The climate entity and the Power sensor use some of these. The others were reque
 - **L11 Timer 2 start minute (1139)**: Timer 2 on minute, from the app's Timer page.
 - **L12 Timer 2 stop hour (1140)**: Timer 2 off hour, from the app's Timer page.
 - **L13 Timer 2 stop minute (1141)**: Timer 2 off minute, from the app's Timer page.
-- **Manual-mute Fan mode empty**: Fan mode code of other models, requested for compatibility. Empty on HiTemp.
-- **Set_Temp Setpoint empty**: Setpoint code of other models, requested for compatibility. Empty on HiTemp.
-- **MO6 Power empty**: Requested by the original integration. Empty on HiTemp, meaning unknown.
 - **Reg 2074 Unknown**: Register requested by the original integration, meaning unknown.
 - **Reg 2075 Unknown**: Register requested by the original integration, meaning unknown.
 - **Reg 2076 Unknown**: Register requested by the original integration, meaning unknown.
-- **Reg 2077 Unknown**: Register requested by the original integration, meaning unknown.
-- **Reg 1158 Heartbeat echo**: Read 23205, the value of the app's live data request (app_heartbeat), for hours in one log, probably while the app was open, and 0 otherwise. The integration's own request has not changed it.
-- **Reg 1159 Unknown**: Register requested by the original integration, meaning unknown.
+- **Reg 1158 Heartbeat echo**: Read 23205, the value of the app's live data request (app_heartbeat), for hours in one log, probably while the app was open, and 0 otherwise. The integration's own request has not changed it; it read 0 on every one of 4116 polls over three days.
 - **Reg 2064 Unknown**: Register requested by the original integration, meaning unknown.
-- **Version**: Version code of other models. Empty on HiTemp, see code_version and MainBoard Version.
-- **Software Code**: Software code of other models. Empty on HiTemp, see code_version and MainBoard Version.
+
+### Not requested
+
+The cloud returned these codes empty on every one of 4116 polls over three days of a Trianco S300, so they have no entity and are no longer requested. All but `2077` and `1159` have a code that does return the value.
+
+| Code            | Name in Home Assistant       | Raw cloud value | Cloud type and range | Home Assistant | Confidence |
+| --------------- | ---------------------------- | --------------- | -------------------- | -------------- | ---------- |
+| `Manual-mute`   | Manual-mute Fan mode empty   | empty           |                      | not requested  |            |
+| `Set_Temp`      | Set_Temp Setpoint empty      | empty           |                      | not requested  |            |
+| `MO6`           | MO6 Power empty              | empty           |                      | not requested  |            |
+| `T11`           | T11 Out-of-range count empty | empty           |                      | not requested  |            |
+| `T12`           | T12 EEPROM write count empty | empty           |                      | not requested  |            |
+| `2077`          | Reg 2077 Unknown             | empty           |                      | not requested  |            |
+| `1159`          | Reg 1159 Unknown             | empty           |                      | not requested  |            |
+| `ver`           | Version                      | empty           |                      | not requested  |            |
+| `software_code` | Software Code                | empty           |                      | not requested  |            |
+
+- **Manual-mute Fan mode empty**: Fan mode code of other models. The fan setting on HiTemp is M17, which the climate entity's fan modes write.
+- **Set_Temp Setpoint empty**: Setpoint code of other models. The target on HiTemp is R01.
+- **MO6 Power empty**: Power code of the original integration. The HiTemp app writes Power.
+- **T11 Out-of-range count empty**: Vendor name: '进入参数超范围保护次数', number of times the out-of-range parameter protection was entered. The count is T20 (2026).
+- **T12 EEPROM write count empty**: Vendor name: '记忆芯片EEPROM存储次数', number of times the settings memory (EEPROM) was written. The count is T21 (2027).
+- **Reg 2077 Unknown**: Register requested by the original integration, meaning unknown.
+- **Reg 1159 Unknown**: Register requested by the original integration, next to the heartbeat echo, meaning unknown.
+- **Version**: Version code of other models. The versions are registers 2011 and 2013.
+- **Software Code**: Software code of other models. The software codes are registers 2012 and 2014.
 
 ### Controller versions
 
@@ -1012,15 +1045,15 @@ descriptions only.
 - **L32 Unknown**: Code found by Victor's scan of an Indol PV300 with the same product ID. Victor matched it to 2076, which the workbook leaves blank. Register 2076 is recorded separately.
 - **ModeState Mode state**: Live-data code of the FoxAir boards. On a Trianco S300 it read 2, the same as Mode.
 
-The same request also reads codes that have no entity of their own:
+The same request also reads `2026` and `2027`, which equal `T20` and `T21`
+and have no entity of their own.
 
-- the named letter codes `O01`-`O06`, `O10`-`O15` and `S01`-`S06`, so a value
-  would show up in the diagnostics if the cloud ever filled them; their
-  entities read the bits of `2050` and `2051`;
-- `2026` and `2027`, which equal `T20` and `T21`;
-- the fault words `Fault1`-`Fault10`, shown as attributes of Fault details;
-- `MainBoard Version` and `code_version`, shown in the device's software
-  version.
+It no longer reads the named letter codes `O01`-`O06`, `O10`-`O15` and
+`S01`-`S06`, the fault words `Fault1`-`Fault10`, or `MainBoard Version` and
+`code_version`. The cloud returned them empty on every one of 4116 polls over
+three days. Their entities read the bits of `2050` and `2051`, the faults are
+in `2085`, and the versions are `2011`-`2014`. Other products still read the
+fault words and version strings.
 
 ## Added register bits
 

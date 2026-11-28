@@ -1,5 +1,37 @@
 # Changelog
 
+## 4.4.4
+
+_Minimum HA Version: 2026.11.0_
+
+### Changes
+
+- The HiTemp climate entity's current temperature is the sensor the target
+  `R01` is compared with: the bottom water temperature `T02` with `R17` = NO,
+  the top water temperature `T03` with `R17` = YES. It used `T10`, the
+  displayed temperature, which follows `T03`. The `T02`, `T03` and `T10`
+  sensors are unchanged
+- HiTemp codes the cloud returned empty on every one of 4116 polls over three
+  days of a Trianco S300 are no longer requested, and their always
+  unavailable sensors are removed: `Manual-mute`, `Set_Temp`, `MO6`, `T11`,
+  `T12`, `2077` and `1159`. `ver` and `software_code` are no longer requested
+  either. All but `2077` and `1159` have a code that returns the value
+  (`M17`, `R01`, `Power`, `T20`, `T21`, `2011`-`2014`)
+- The HiTemp probe request no longer asks for the named letter codes
+  `O01`-`O15` and `S01`-`S06`, the fault words `Fault1`-`Fault10` or the
+  version strings `MainBoard Version` and `code_version`, which stayed empty.
+  The O and S sensors read the bits of `2050` and `2051` as before. Other
+  products still read the fault words and version strings
+
+### Documentation
+
+- The guide records three days of `2050`/`2051` patterns: defrost sets
+  `2051` bit 2 with the reversing valve while the compressor runs and the fan
+  stops; `2051` bit 0 marks the target reached with the fan still running;
+  `S01` marks the switched-off reads. `S06` was set on every read, `S03`
+  cleared for some heating reads without a matching change, and the two fan
+  bits never differed, so those labels stay uncertain
+
 ## 4.4.3
 
 _Minimum HA Version: 2026.11.0_

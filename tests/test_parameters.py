@@ -288,7 +288,9 @@ def test_main_temperatures_name_their_register() -> None:
     assert items["T20"]["platform"] == "sensor"
     assert items["T20"]["register"] == "2026"
     assert items["T21"]["register"] == "2027"
-    assert items["T11"]["enabled_by_default"] is True
+    for key in ("T11", "T12"):
+        assert items[key]["platform"] is None, key
+        assert items[key]["requested"] is False, key
     assert "register" not in items["T07"]
 
 
@@ -389,16 +391,9 @@ def test_probe_sensors_read_the_probe_request() -> None:
         *(f"O1{index}" for index in range(6)),
         *(f"S0{index}" for index in range(1, 7)),
     }
-    without_entity = {
-        *FAULT_WORD_CODES,
-        "MainBoard Version",
-        "code_version",
-        "2026",
-        "2027",
-        *letters,
-    }
-
-    assert probe_codes - probe_keys == without_entity
+    assert probe_codes - probe_keys == {"2026", "2027"}
+    assert not probe_codes & {*letters, *FAULT_WORD_CODES, *BITWORD_CODES}
+    assert not probe_codes & {"MainBoard Version", "code_version"}
     for key in probe_keys:
         item = items[key]
         assert item["platform"] == Platform.SENSOR, key
@@ -619,6 +614,8 @@ def test_mapping_codes_are_fetched(product_id: str) -> None:
             for key in ("target", "minimum", "maximum")
             if mode.get(key) is not None
         )
+    if (selector := mapping.get("current_temperature_selector")) is not None:
+        referenced.extend([selector["code"], *selector["values"].values()])
 
     for code in referenced:
         assert code in fetched, f"{code} is used by the mapping but never fetched"

@@ -34,24 +34,16 @@
   {
     "key": "Manual-mute",
     "name": "Manual-mute Fan mode empty",
-    "platform": "sensor",
-    "description": "Fan-mode code of other heat pump models. The cloud leaves it empty on this product.",
-    "confidence": "uncertain",
-    "source": ["s300"],
-    "guidance": "Recorded so a value would be visible if a firmware started reporting it.",
-    "entity_category": "diagnostic",
-    "enabled_by_default": true
+    "platform": null,
+    "requested": false,
+    "description": "Fan-mode code of other heat pump models. Empty on HiTemp, so it is not requested; the fan setting is M17."
   },
   {
     "key": "Set_Temp",
     "name": "Set_Temp Setpoint empty",
-    "platform": "sensor",
-    "description": "Setpoint code of other models. This product uses R01 instead.",
-    "confidence": "uncertain",
-    "source": ["s300"],
-    "guidance": "Recorded so a value would be visible. Do not write it.",
-    "entity_category": "diagnostic",
-    "enabled_by_default": true
+    "platform": null,
+    "requested": false,
+    "description": "Setpoint code of other models. Empty on HiTemp, so it is not requested; the target is R01."
   },
   {
     "key": "mode_real",
@@ -78,13 +70,9 @@
   {
     "key": "MO6",
     "name": "MO6 Power empty",
-    "platform": "sensor",
-    "description": "Older integrations used MO6 as power. The HiTemp app writes Power, and this code stays empty.",
-    "confidence": "uncertain",
-    "source": ["s300", "aquatemp-130"],
-    "guidance": "Do not use it to switch the heat pump.",
-    "entity_category": "diagnostic",
-    "enabled_by_default": true
+    "platform": null,
+    "requested": false,
+    "description": "Older integrations used MO6 as power. Empty on HiTemp, so it is not requested; the HiTemp app writes Power."
   },
   {
     "key": "M17",
@@ -145,13 +133,9 @@
   {
     "key": "2077",
     "name": "Reg 2077 Unknown",
-    "platform": "sensor",
-    "description": "Register 2077 has no name in the workbook.",
-    "confidence": "uncertain",
-    "source": ["s300"],
-    "guidance": "Recorded because the original integration requested it.",
-    "entity_category": "diagnostic",
-    "enabled_by_default": true,
+    "platform": null,
+    "requested": false,
+    "description": "Register 2077 has no name in the workbook. The original integration requested it; it is empty on HiTemp, so it is not requested.",
     "register": "2077"
   },
   {
@@ -169,13 +153,9 @@
   {
     "key": "1159",
     "name": "Reg 1159 Unknown",
-    "platform": "sensor",
-    "description": "Register 1159 has no name in the workbook. It sits next to the heartbeat echo.",
-    "confidence": "uncertain",
-    "source": ["s300"],
-    "guidance": "Recorded because the original integration requested it.",
-    "entity_category": "diagnostic",
-    "enabled_by_default": true,
+    "platform": null,
+    "requested": false,
+    "description": "Register 1159 has no name in the workbook and sits next to the heartbeat echo. The original integration requested it; it is empty on HiTemp, so it is not requested.",
     "register": "1159"
   },
   {
@@ -194,13 +174,15 @@
     "key": "ver",
     "name": "Version",
     "platform": null,
-    "description": "Version code of other models. Empty on HiTemp, see code_version and MainBoard Version."
+    "requested": false,
+    "description": "Version code of other models. Empty on HiTemp, so it is not requested; the versions are registers 2011 and 2013."
   },
   {
     "key": "software_code",
     "name": "Software Code",
     "platform": null,
-    "description": "Software code of other models. Empty on HiTemp, see code_version and MainBoard Version."
+    "requested": false,
+    "description": "Software code of other models. Empty on HiTemp, so it is not requested; the software codes are registers 2012 and 2014."
   },
   {
     "key": "/01",
@@ -977,7 +959,7 @@
     "app_value": "Set by you",
     "confidence": "documented",
     "description": "Target water temperature, workbook register 1104. The climate entity writes it.",
-    "guidance": "Heating starts when the controlling sensor (T02 bottom, or T03 top with R17 = YES) drops R03 below R01, and stops at R01. Each change is probably stored in the controller's memory, which allows a limited number of writes (see T12), so avoid automations that change R01 every few minutes.",
+    "guidance": "Heating starts when the controlling sensor (T02 bottom, or T03 top with R17 = YES) drops R03 below R01, and stops at R01. Each change is probably stored in the controller's memory, which allows a limited number of writes (see T21), so avoid automations that change R01 every few minutes.",
     "cloud_type": "TEMP1",
     "source": ["workbook", "app", "s300"],
     "register": "1104"
@@ -1224,7 +1206,7 @@
     "cloud_type": "ENUM",
     "source": ["workbook"],
     "register": "1120",
-    "guidance": "YES uses the top tank sensor, rather than the bottom sensor, to decide when the compressor runs."
+    "guidance": "YES uses the top tank sensor, rather than the bottom sensor, to decide when the compressor runs. The climate entity's current temperature follows it: T02 with NO, T03 with YES."
   },
   {
     "key": "R18",
@@ -1291,7 +1273,7 @@
     "app_value": "ON",
     "confidence": "observed",
     "description": "Bit 8 of register 2050. 1 means the compressor is running.",
-    "guidance": "Read from the packed status word. The named cloud code stays empty and is probed separately.",
+    "guidance": "Read from the packed status word. The named cloud code stays empty, so it is not requested.",
     "source": ["workbook", "s300", "darksplat"],
     "register": "2050.8",
     "enabled_by_default": true,
@@ -1309,7 +1291,7 @@
     "app_value": "OFF",
     "confidence": "observed",
     "description": "Bit 9 of register 2050. 1 means the electric heater is running.",
-    "guidance": "Read from the packed status word. The named cloud code stays empty and is probed separately.",
+    "guidance": "Read from the packed status word. The named cloud code stays empty, so it is not requested.",
     "source": ["workbook", "s300", "darksplat"],
     "register": "2050.9",
     "enabled_by_default": true,
@@ -1327,7 +1309,7 @@
     "app_value": "ON",
     "confidence": "observed",
     "description": "Bit 10 of register 2050. 1 means the reversing valve is energised. This is not register 2055.",
-    "guidance": "Read from the packed status word. The named cloud code stays empty and is probed separately.",
+    "guidance": "Read from the packed status word. The named cloud code stays empty, so it is not requested.",
     "source": ["workbook", "s300", "darksplat"],
     "register": "2050.10",
     "enabled_by_default": true,
@@ -1344,7 +1326,7 @@
     "app_value": "OFF",
     "confidence": "uncertain",
     "description": "Bit 11 of register 2050. 1 means the high-speed fan output is on. Which speed this unit uses is not confirmed.",
-    "guidance": "Read from the packed status word. The named cloud code stays empty and is probed separately.",
+    "guidance": "Read from the packed status word. The named cloud code stays empty, so it is not requested.",
     "source": ["workbook", "s300"],
     "register": "2050.11",
     "enabled_by_default": true,
@@ -1362,7 +1344,7 @@
     "app_value": "OFF",
     "confidence": "uncertain",
     "description": "Bit 12 of register 2050. 1 means the low-speed fan or solar-pump output is on.",
-    "guidance": "Read from the packed status word. The named cloud code stays empty and is probed separately.",
+    "guidance": "Read from the packed status word. The named cloud code stays empty, so it is not requested.",
     "source": ["workbook", "s300"],
     "register": "2050.12",
     "enabled_by_default": true,
@@ -1380,7 +1362,7 @@
     "app_value": "OFF",
     "confidence": "documented",
     "description": "Bit 13 of register 2050. 1 means the spare or solar output is on.",
-    "guidance": "Read from the packed status word. The named cloud code stays empty and is probed separately.",
+    "guidance": "Read from the packed status word. The named cloud code stays empty, so it is not requested.",
     "source": ["workbook", "darksplat"],
     "register": "2050.13",
     "enabled_by_default": true,
@@ -1534,7 +1516,7 @@
     "app_value": "CL",
     "confidence": "observed",
     "description": "Bit 0 of register 2050. 1 means the remote on/off switch is open. On this S300 that matches Power off.",
-    "guidance": "Read from the packed status word. The named cloud code itself stays empty; it is still probed so a future value would show up in diagnostics.",
+    "guidance": "Read from the packed status word. The named cloud code itself stays empty, so it is not requested.",
     "register": "2050.0",
     "source": ["workbook", "s300", "darksplat"],
     "enabled_by_default": true,
@@ -1549,7 +1531,7 @@
     "enabled_by_default": true,
     "confidence": "uncertain",
     "description": "Bit 1 of register 2050. The dtu_wifi sheet that applies to this heat pump leaves the bit blank, so on and off are not translated into open or closed.",
-    "guidance": "Read from the packed status word. The named cloud code itself stays empty; it is still probed so a future value would show up in diagnostics.",
+    "guidance": "Read from the packed status word. The named cloud code itself stays empty, so it is not requested.",
     "register": "2050.1",
     "source": ["workbook-hw211", "darksplat"],
     "bit_of": ["2050", 1]
@@ -1565,7 +1547,7 @@
     "app_value": "OP",
     "confidence": "documented",
     "description": "Bit 2 of register 2050. 1 means the low pressure switch is open. An earlier coil-temperature guess is not the workbook meaning.",
-    "guidance": "Read from the packed status word. The named cloud code itself stays empty; it is still probed so a future value would show up in diagnostics.",
+    "guidance": "Read from the packed status word. The named cloud code itself stays empty, so it is not requested.",
     "register": "2050.2",
     "source": ["workbook", "darksplat"],
     "enabled_by_default": true,
@@ -1583,7 +1565,7 @@
     "app_value": "CL",
     "confidence": "documented",
     "description": "Bit 3 of register 2050. 1 means the high pressure switch is open. EvoHeat labels this input DI04.",
-    "guidance": "Read from the packed status word. The named cloud code itself stays empty; it is still probed so a future value would show up in diagnostics.",
+    "guidance": "Read from the packed status word. The named cloud code itself stays empty, so it is not requested.",
     "register": "2050.3",
     "source": ["workbook", "evoheat-manual", "darksplat"],
     "enabled_by_default": true,
@@ -1601,7 +1583,7 @@
     "app_value": "CL",
     "confidence": "documented",
     "description": "Bit 4 of register 2050. 1 means the heater time-shorten input is open.",
-    "guidance": "Read from the packed status word. The named cloud code itself stays empty; it is still probed so a future value would show up in diagnostics.",
+    "guidance": "Read from the packed status word. The named cloud code itself stays empty, so it is not requested.",
     "register": "2050.4",
     "source": ["workbook", "darksplat"],
     "enabled_by_default": true,
@@ -1618,8 +1600,8 @@
     "app_range": "CL, OP",
     "app_value": "OP",
     "confidence": "uncertain",
-    "description": "Bit 5 of register 2050, the external heat-source input. The workbook does not state the polarity. On this S300 the bit is often set.",
-    "guidance": "Read from the packed status word. The named cloud code itself stays empty; it is still probed so a future value would show up in diagnostics.",
+    "description": "Bit 5 of register 2050, the external heat-source input. The workbook does not state the polarity. On this S300 the bit was set on every poll of three days, also while switched off.",
+    "guidance": "Read from the packed status word. The named cloud code itself stays empty, so it is not requested.",
     "register": "2050.5",
     "source": ["workbook", "s300", "darksplat"],
     "enabled_by_default": true,
@@ -1658,7 +1640,7 @@
     "app_value": "33.5C",
     "confidence": "observed",
     "description": "Water temperature at the controller's bottom sensor (workbook T02, register 2020). The controller is made for a tank with bottom and top sensors; on this installation it is on the return pipe.",
-    "guidance": "With R17 = NO this sensor controls heating: it starts when T02 is R03 below R01.",
+    "guidance": "With R17 = NO this sensor controls heating: it starts when T02 is R03 below R01. The climate entity shows it as the current temperature.",
     "cloud_type": "TEMP1",
     "register": "2020",
     "source": ["workbook", "app", "s300"]
@@ -1677,7 +1659,7 @@
     "app_value": "37.0C",
     "confidence": "observed",
     "description": "Water temperature at the controller's top sensor (workbook T03, register 2021); on this installation the flow pipe.",
-    "guidance": "T03 - T02 is the Water ΔT sensor. T10 showed the same value as T03 throughout your log.",
+    "guidance": "T03 - T02 is the Water ΔT sensor. T10 showed the same value as T03 throughout your log. With R17 = YES the climate entity shows it as the current temperature.",
     "cloud_type": "TEMP1",
     "register": "2021",
     "source": ["workbook", "app", "s300"]
@@ -1733,8 +1715,8 @@
     "app_range": "Steps of 0.5C",
     "app_value": "37.0C",
     "confidence": "observed",
-    "description": "Water temperature shown on the display and in the app (workbook T10, register 2025); the climate entity's current temperature.",
-    "guidance": "Equal to T03 throughout your log.",
+    "description": "Water temperature shown on the display and in the app (workbook T10, register 2025).",
+    "guidance": "Equal to T03 throughout your log. The climate entity shows the sensor R17 selects instead: T02 with R17 = NO, T03 with R17 = YES.",
     "cloud_type": "TEMP1",
     "register": "2025",
     "source": ["workbook", "app", "s300"]
@@ -1757,26 +1739,16 @@
   {
     "key": "T11",
     "name": "T11 Out-of-range count empty",
-    "platform": "sensor",
-    "display_precision": 0,
-    "entity_category": "diagnostic",
-    "enabled_by_default": true,
-    "confidence": "uncertain",
-    "description": "Named count that the cloud leaves empty on this product. The workbook count is T20 at register 2026.",
-    "guidance": "Use T20 for the out-of-range count. This entity stays so an empty cloud code is visible.",
-    "source": ["s300"]
+    "platform": null,
+    "requested": false,
+    "description": "Named count that the cloud leaves empty on this product, so it is not requested. The workbook count is T20 at register 2026."
   },
   {
     "key": "T12",
     "name": "T12 EEPROM write count empty",
-    "platform": "sensor",
-    "display_precision": 0,
-    "entity_category": "diagnostic",
-    "enabled_by_default": true,
-    "confidence": "uncertain",
-    "description": "Named count that the cloud leaves empty on this product. The workbook EEPROM write count is T21 at register 2027.",
-    "guidance": "Use T21 for the settings-write count.",
-    "source": ["s300"]
+    "platform": null,
+    "requested": false,
+    "description": "Named count that the cloud leaves empty on this product, so it is not requested. The workbook EEPROM write count is T21 at register 2027."
   },
   {
     "key": "2050",

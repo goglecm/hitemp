@@ -75,24 +75,37 @@ async def test_live_values_arrive_after_heartbeat(
     add_device: Callable[..., FakeDevice],
     make_entry: Callable[..., MockConfigEntry],
 ) -> None:
-    """Switch, output, fault and version codes are filled by the live upload."""
+    """The heartbeat echo and the probe codes are filled by the live upload."""
     device, entry = await _setup(hass, add_device, make_entry)
 
     data = entry.runtime_data.get_device_data(device.code)
-    assert data.get("S01") == "1"
-    assert data["O01"] == "1"
-    assert data["Fault1"] == "0"
-    assert data["code_version"] == "1.0"
-    assert data["MainBoard Version"] == "679"
+    assert data["1158"] == "23205"
+    assert data["ModeState"] == "2"
 
     report = entry.runtime_data.get_live_data_report(device.code)
     assert report["heartbeat"]["result"] == "ok"
-    assert "S01" in report["codes_with_value"]
-    assert "code_version" in report["codes_with_value"]
-    assert "T11" in report["codes_without_value"]
-    assert "S01" in report["codes_with_value"]
-    assert "O01~023" not in report["codes_with_value"]
-    assert "S01~S10" not in report["codes_without_value"]
+    assert "1158" in report["codes_with_value"]
+    assert "ModeState" in report["codes_with_value"]
+    for code in ("T11", "S01", "Fault1", "code_version", "O01~023", "S01~S10"):
+        assert code not in report["codes_with_value"], code
+        assert code not in report["codes_without_value"], code
+
+
+async def test_foxair_live_codes_arrive_after_heartbeat(
+    hass: HomeAssistant,
+    fake_cloud: FakeCloud,
+    add_device: Callable[..., FakeDevice],
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    """Other products still read the fault words and version strings."""
+    device = add_device(AQUATEMP_FIXTURE)
+    device.live_data = {"Fault1": "0", "code_version": "1.0"}
+    entry = make_entry(api_type="aqua_temp")
+    await setup_entry(hass, entry)
+
+    data = entry.runtime_data.get_device_data(device.code)
+    assert data["Fault1"] == "0"
+    assert data["code_version"] == "1.0"
 
 
 async def test_live_data_can_be_turned_off(
@@ -108,7 +121,7 @@ async def test_live_data_can_be_turned_off(
 
     assert not fake_cloud.heartbeat_requests()
     data = entry.runtime_data.get_device_data(device.code)
-    assert data.get("S01") is None
+    assert data["1158"] == "0"
     assert data["T02"] is not None
     report = entry.runtime_data.get_live_data_report(device.code)
     assert report["heartbeat"]["result"] == "disabled"
@@ -165,8 +178,9 @@ async def test_probe_codes_are_read_separately(
     assert not set(HITEMP_DISCOVERY_CODES) & set(requests[0])
     assert requests[1] == probe_codes_for_product(PRODUCT_ID_HITEMP)
     assert not set(BITWORD_CODES) & set(requests[1])
-    assert "O01" in requests[1]
-    assert "S01" in requests[1]
+    for code in ("O01", "S01", "Fault1", "code_version", "MainBoard Version"):
+        assert code not in requests[1], code
+    assert "ModeState" in requests[1]
 
 
 async def test_other_products_only_read_the_live_codes(
@@ -189,20 +203,19 @@ async def test_rejected_probe_codes_are_narrowed_down(
     make_entry: Callable[..., MockConfigEntry],
 ) -> None:
     """Codes the cloud rejects are dropped while the others are still read."""
-    fake_cloud.rejected_codes = {"S01", "Fault7"}
+    fake_cloud.rejected_codes = {"C01", "M07"}
     device, entry = await _setup(hass, add_device, make_entry)
 
     assert entry.runtime_data.last_update_success
-    assert entry.runtime_data.get_device_data(device.code)["code_version"] == "1.0"
+    assert entry.runtime_data.get_device_data(device.code)["ModeState"] == "2"
 
     fake_cloud.clear_requests()
     await entry.runtime_data.async_refresh()
 
     probe_request = fake_cloud.data_requests()[1]
-    assert "S01" not in probe_request
-    assert "O01~023" not in probe_request
-    assert "Fault7" not in probe_request
-    assert "Fault1" in probe_request
+    assert "C01" not in probe_request
+    assert "M07" not in probe_request
+    assert "M12" in probe_request
 
 
 async def test_main_read_failure_still_fails_the_poll(

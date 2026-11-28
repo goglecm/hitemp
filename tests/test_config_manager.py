@@ -86,7 +86,7 @@ async def test_api_type_selection(
 @pytest.mark.parametrize(
     ("product_id", "mode_code", "current_code"),
     [
-        (HITEMP, "mode_real", "T10"),
+        (HITEMP, "mode_real", "T02"),
         (AQUATEMP, "Mode", "T2"),
         (GENERIC, "Mode", "T02"),
         ("unknown", "Mode", "T02"),
@@ -146,6 +146,27 @@ async def test_protocol_codes_exclude_virtual_entities(hass: HomeAssistant) -> N
     virtual_codes = (API_STATUS, CLOUD_STATUS, DEVICE_FAULT, "temperature_unit")
     for virtual in (*virtual_codes, "is_fault", "superheat", "water_delta_t"):
         assert virtual not in codes
+
+
+HITEMP_NOT_REQUESTED = (
+    *("Manual-mute", "Set_Temp", "MO6", "T11", "T12"),
+    *("2077", "1159", "ver", "software_code"),
+)
+
+
+async def test_hitemp_skips_codes_the_cloud_leaves_empty(hass: HomeAssistant) -> None:
+    """HiTemp codes that never return a value are not requested; other products keep theirs."""
+    manager = await _manager(hass)
+    manager.set_device("hitemp", HITEMP)
+    manager.set_device("aquatemp", AQUATEMP)
+
+    hitemp_codes = manager.get_supported_protocol_codes("hitemp")
+    aquatemp_codes = manager.get_supported_protocol_codes("aquatemp")
+
+    for code in HITEMP_NOT_REQUESTED:
+        assert code not in hitemp_codes, code
+    for code in ("Mode", "Manual-mute", "Set_Temp", "ver"):
+        assert code in aquatemp_codes, code
 
 
 async def test_temperature_unit_is_persisted(

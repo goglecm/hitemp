@@ -3,7 +3,13 @@
   "power": "Power",
   "temperature": "R01",
   "fan": "M17",
-  "current_temperature": "T10",
+  "current_temperature": "T02",
+  "current_temperature_selector": {
+    "code": "R17",
+    "values": {
+      "1": "T03"
+    }
+  },
   "hvac_modes": {
     "off": {
       "set": null,

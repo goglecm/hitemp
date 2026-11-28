@@ -592,7 +592,13 @@ class AquaTempConfigManager:
                 entities.append(select_entity)
 
             else:
-                entity = AquaTempEntityDescription(key=key, name=data_item.get("name"))
+                # Codes the cloud leaves empty on a product are documented
+                # with "requested": false and kept out of the poll
+                entity = AquaTempEntityDescription(
+                    key=key,
+                    name=data_item.get("name"),
+                    is_protocol_code=data_item.get("requested", True),
+                )
 
                 entities.append(entity)
 

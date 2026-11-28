@@ -72,24 +72,6 @@ PRODUCT_ID_HITEMP = "1245226668902080512"
 # other models is known. HiTemp sensors marked "probe" read their values from
 # this request.
 HITEMP_DISCOVERY_CODES = [
-    "O15",
-    "O14",
-    "O13",
-    "O12",
-    "O11",
-    "O10",
-    "O06",
-    "O05",
-    "O04",
-    "O03",
-    "O02",
-    "O01",
-    "S06",
-    "S05",
-    "S04",
-    "S03",
-    "S02",
-    "S01",
     *("2026", "2027", "2057", "2058", "2059"),
     *("2068", "2069", "2070", "2071"),
     *(f"O{index}" for index in (18, 19, 21, 22, 23, 24, 25, 26, 27, 28)),
@@ -109,13 +91,14 @@ def probe_codes_for_product(product_id: str | None) -> list[str]:
     HiTemp uses register 2050 for outputs and switches. The FoxAir packed
     codes (O01~023 and the like) belong to a different board, where 2019 is
     a packed output word rather than ambient temperature, so they are not
-    requested for this product.
+    requested for this product. Its cloud also leaves the FoxAir fault words
+    and version strings empty; 2085 and 2011-2014 hold them instead.
     """
     codes = [*LIVE_PROBE_CODES, *PRODUCT_PROBE_CODES.get(product_id or "", [])]
 
     if product_id == PRODUCT_ID_HITEMP:
-        packed = set(BITWORD_CODES)
-        codes = [code for code in codes if code not in packed]
+        skipped = {*BITWORD_CODES, *FAULT_WORD_CODES, *BOARD_VERSION_CODES}
+        codes = [code for code in codes if code not in skipped]
 
     return codes
 
@@ -160,6 +143,9 @@ CONFIG_SET_POWER = "power"
 CONFIG_SET_TEMPERATURE = "temperature"
 CONFIG_SET_FAN = "fan"
 CONFIG_SET_CURRENT_TEMPERATURE = "current_temperature"
+# A setting that picks another code for the current temperature, as
+# {"code": setting, "values": {raw setting value: temperature code}}
+CONFIG_SET_CURRENT_TEMPERATURE_SELECTOR = "current_temperature_selector"
 
 API_STATUS = "api_status"
 CLOUD_STATUS = "cloud_status"

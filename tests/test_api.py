@@ -124,10 +124,11 @@ async def test_update_fetches_product_codes(
     codes_key = "protocalCodes" if api_type == "hi_temp" else "protocal_codes"
     assert "R01" in request.body[codes_key]
     assert "api_status" not in request.body[codes_key]
+    assert "T11" not in request.body[codes_key]
 
     data = api.get_device_data(device.code)
     assert data["R01"] == "60.0"
-    assert data["T11"] is None
+    assert "T11" not in data
 
 
 async def test_requests_verify_tls(

@@ -102,6 +102,8 @@ def _home_assistant_column(item: dict[str, Any]) -> str:
     """Describe an entity the way the guide's Home Assistant column does."""
     platform = item["platform"]
     if platform is None:
+        if item.get("requested", True) is False:
+            return "not requested"
         return "requested, no entity"
 
     controls = platform in ("number", "select")

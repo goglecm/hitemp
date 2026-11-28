@@ -1571,15 +1571,6 @@
       "1245226668902080512_mode": {
         "name": "Mode Requested mode (1012)"
       },
-      "1245226668902080512_manual-mute": {
-        "name": "Manual-mute Fan mode empty"
-      },
-      "1245226668902080512_set_temp": {
-        "name": "Set_Temp Setpoint empty"
-      },
-      "1245226668902080512_mo6": {
-        "name": "MO6 Power empty"
-      },
       "1245226668902080512_2074": {
         "name": "Reg 2074 Unknown"
       },
@@ -1589,14 +1580,8 @@
       "1245226668902080512_2076": {
         "name": "Reg 2076 Unknown"
       },
-      "1245226668902080512_2077": {
-        "name": "Reg 2077 Unknown"
-      },
       "1245226668902080512_1158": {
         "name": "Reg 1158 Heartbeat echo"
-      },
-      "1245226668902080512_1159": {
-        "name": "Reg 1159 Unknown"
       },
       "1245226668902080512_2064": {
         "name": "Reg 2064 Unknown"
@@ -1708,12 +1693,6 @@
       },
       "1245226668902080512_t06": {
         "name": "T06 Discharge temperature (2024)"
-      },
-      "1245226668902080512_t11": {
-        "name": "T11 Out-of-range count empty"
-      },
-      "1245226668902080512_t12": {
-        "name": "T12 EEPROM write count empty"
       },
       "1245226668902080512_2050": {
         "name": "State0 Operating status (2050)"

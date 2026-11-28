@@ -35,7 +35,13 @@ from custom_components.aqua_temp.models.exceptions import (
     InvalidTokenError,
 )
 
-from .conftest import HITEMP_FIXTURE, USERNAME, entity_id, setup_entry
+from .conftest import (
+    AQUATEMP_FIXTURE,
+    HITEMP_FIXTURE,
+    USERNAME,
+    entity_id,
+    setup_entry,
+)
 from .fake_cloud import FakeCloud, FakeDevice, md5
 
 
@@ -59,11 +65,10 @@ async def _refresh(hass: HomeAssistant, entry: MockConfigEntry) -> None:
 
 
 def _device_entry(hass: HomeAssistant, entry: MockConfigEntry) -> dr.DeviceEntry:
-    """Return the registry entry of the fixture device, found by its MAC."""
-    device_entry = dr.async_get(hass).async_get_device_by_connection(
-        (dr.CONNECTION_NETWORK_MAC, "a1:b2:c3:d4:e5:f6"), entry.entry_id
+    """Return the registry entry of the entry's only device."""
+    (device_entry,) = dr.async_entries_for_config_entry(
+        dr.async_get(hass), entry.entry_id
     )
-    assert device_entry is not None
     return device_entry
 
 
@@ -183,7 +188,7 @@ async def test_fault_details(
 
     state = hass.states.get(fault)
     assert state.state == NO_FAULT
-    assert state.attributes == {**state.attributes, "Fault1": "0"}
+    assert "Fault1" not in state.attributes
 
     device.is_fault = True
     device.fault_description = "P01 Water inlet sensor failure"
@@ -221,7 +226,7 @@ async def test_software_version_follows_the_heat_pump(
 ) -> None:
     """A new board version reported later updates the device page."""
     device, entry = setup
-    device.live_data["code_version"] = "1.1"
+    device.data["2011"] = "1.1"
 
     await _refresh(hass, entry)
 
@@ -232,22 +237,24 @@ async def test_software_version_follows_the_heat_pump(
 
 
 @pytest.mark.parametrize(
-    ("live_data", "list_extra", "sw_version"),
+    ("fixture", "live_data", "list_extra", "sw_version"),
     [
-        ({"MainBoard Version": "679"}, {}, "PCB 679"),
+        (AQUATEMP_FIXTURE, {"MainBoard Version": "679"}, {}, "PCB 679"),
         (
+            AQUATEMP_FIXTURE,
             {"code_version": "1.0"},
             {"wifiSoftwareVer": "V1.1"},
             "PCB version 1.0, Wi-Fi V1.1",
         ),
-        ({}, {"wifiSoftwareVer": "V1.1"}, "Wi-Fi V1.1"),
+        (HITEMP_FIXTURE, {}, {"wifiSoftwareVer": "V1.1"}, "Wi-Fi V1.1"),
         (
+            HITEMP_FIXTURE,
             {"2012": "679", "2011": "1.0", "2014": "741", "2013": "1.0"},
             {},
             "PCB 679 (version 1.0), display 741 (version 1.0)",
         ),
-        ({"2011": "1.0"}, {}, "PCB version 1.0"),
-        ({}, {}, None),
+        (HITEMP_FIXTURE, {"2011": "1.0"}, {}, "PCB version 1.0"),
+        (HITEMP_FIXTURE, {}, {}, None),
     ],
 )
 @pytest.mark.usefixtures("fake_cloud")
@@ -255,17 +262,20 @@ async def test_software_version_shows_what_is_known(
     hass: HomeAssistant,
     add_device: Callable[..., FakeDevice],
     make_entry: Callable[..., MockConfigEntry],
+    fixture: str,
     live_data: dict[str, str],
     list_extra: dict[str, str],
     sw_version: str | None,
 ) -> None:
     """Only the versions the heat pump reported are shown."""
-    device = add_device(HITEMP_FIXTURE)
+    device = add_device(fixture)
     for code in ("2011", "2012", "2013", "2014"):
-        device.data.pop(code)
+        device.data.pop(code, None)
     device.live_data = live_data
     device.list_extra = list_extra
-    entry = make_entry()
+    entry = make_entry(
+        api_type="aqua_temp" if fixture == AQUATEMP_FIXTURE else "hi_temp"
+    )
     await setup_entry(hass, entry)
 
     assert _device_entry(hass, entry).sw_version == sw_version
@@ -323,5 +333,6 @@ async def test_bitwords_are_shown_raw_in_diagnostics(
     assert bitwords["1129"]["bits_set"] == []
     assert "O01~015" not in bitwords
     assert "S01~S06" not in bitwords
-    assert "O01" in diagnostics["device"]["data"]
-    assert "S01" in diagnostics["device"]["data"]
+    assert "2050" in bitwords
+    assert "O01" not in diagnostics["device"]["data"]
+    assert "S01" not in diagnostics["device"]["data"]

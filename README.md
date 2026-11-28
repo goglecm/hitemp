@@ -181,7 +181,9 @@ Assistant too.
 
 - **Daily use:** `R01` (target water temperature, also set by the climate
   entity) and the operating mode `mode_real` (Eco, Hybrid, Fast heating or
-  Intelligent, as in the app). Heating is started with the remote on/off input `S01` on the board
+  Intelligent, as in the app). The climate entity's current temperature is
+  the sensor `R01` is compared with: the bottom sensor `T02` with `R17` = NO,
+  the top sensor `T03` with `R17` = YES. Heating is started with the remote on/off input `S01` on the board
   (`DI05` in the Trianco S300 manual). `M17` only sets what the fan does once
   the target is reached: low, high or off.
 - **Booster, if one is fitted:** `R04`-`R06` in Controls, `R07`-`R10` in
@@ -218,7 +220,9 @@ The cloud only keeps some values while the heat pump uploads live data, which
 the app requests while it is open. With **Request live data** on (the
 default), the integration sends the same request before each poll and reads
 further codes in a separate request. On HiTemp the cloud leaves the named
-switch inputs `S01`-`S06` and outputs `O01`-`O06` empty.
+switch inputs `S01`-`S06` and outputs `O01`-`O06` empty, so they are not
+requested; nor are the other codes it never filled in three days of polls
+(listed under Not requested in the guide).
 
 The operating state is in the packed status words `2050` and `2051`
 instead, which the HiTemp app also reads. The integration shows each named

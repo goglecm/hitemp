@@ -66,16 +66,32 @@ async def test_hitemp_state(
     add_device: Callable[..., FakeDevice],
     make_entry: Callable[..., MockConfigEntry],
 ) -> None:
-    """HiTemp state maps mode_real, R01, T10 and M17."""
+    """HiTemp state maps mode_real, R01, the bottom water temperature T02 and M17."""
     _, _, climate = await _setup(hass, add_device, make_entry)
 
     state = hass.states.get(climate)
     assert state.state == HVACMode.HEAT
     assert state.attributes[ATTR_HVAC_MODES] == [HVACMode.OFF, HVACMode.HEAT]
     assert state.attributes[ATTR_TEMPERATURE] == 60.0
-    assert state.attributes[ATTR_CURRENT_TEMPERATURE] == 32.5
+    assert state.attributes[ATTR_CURRENT_TEMPERATURE] == 29.0
     assert state.attributes[ATTR_FAN_MODE] == "low"
     assert state.attributes[ATTR_FAN_MODES] == ["off", "low", "high"]
+
+
+@pytest.mark.usefixtures("fake_cloud")
+async def test_hitemp_current_temperature_follows_r17(
+    hass: HomeAssistant,
+    add_device: Callable[..., FakeDevice],
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    """With the top sensor controlling the compressor (R17 YES), T03 is shown."""
+    device, entry, climate = await _setup(hass, add_device, make_entry)
+
+    device.data["R17"] = "1"
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+    assert hass.states.get(climate).attributes[ATTR_CURRENT_TEMPERATURE] == 32.5
 
 
 @pytest.mark.usefixtures("fake_cloud")

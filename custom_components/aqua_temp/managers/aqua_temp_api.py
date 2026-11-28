@@ -36,6 +36,7 @@ from ..common.consts import (
     CONFIG_HVAC_SET,
     CONFIG_HVAC_TARGET,
     CONFIG_SET_CURRENT_TEMPERATURE,
+    CONFIG_SET_CURRENT_TEMPERATURE_SELECTOR,
     CONFIG_SET_FAN,
     CONFIG_SET_MODE,
     CONFIG_SET_POWER,
@@ -60,6 +61,7 @@ from ..common.utils import (
     describe_bitword,
     normalize_state,
     parse_bitword,
+    raw_value_key,
     safe_float,
 )
 from .aqua_temp_config_manager import AquaTempConfigManager
@@ -1007,6 +1009,14 @@ class AquaTempAPI:
         pc_key = self._config_manager.get_pc_key(
             device_code, CONFIG_SET_CURRENT_TEMPERATURE
         )
+        selector = self._config_manager.get_pc_key(
+            device_code, CONFIG_SET_CURRENT_TEMPERATURE_SELECTOR
+        )
+
+        if selector is not None:
+            setting = raw_value_key(device_data.get(selector["code"]))
+            pc_key = selector["values"].get(setting, pc_key)
+
         current_temperature = device_data.get(pc_key)
 
         current_temperature = safe_float(current_temperature)
